@@ -1,0 +1,69 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:16px 28px;color:#f6ebe7;font:15px sans-serif;background:#000}
+button{font:inherit;color:inherit;border:1px solid #4a1610;border-radius:22px;padding:10px 20px;background:#140807}
+header,footer{display:flex;gap:10px;align-items:center;z-index:1}
+h1{font-size:20px;font-weight:800;letter-spacing:8px;margin:0 0 0 6px;flex:1;color:#ff3b24}
+main{flex:1;display:flex;gap:16px;align-items:center;overflow-x:auto;z-index:1;max-width:56vw}
+.card{flex:0 0 190px;height:170px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;border-radius:24px;background:#100706d9;opacity:.5;transition:.2s}
+.card.on{opacity:1;border:2px solid #ff3b24;box-shadow:0 0 24px #ff2a1255}
+img{width:80px;height:80px;border-radius:18px}
+#del,#off{border-color:transparent;color:#b9948d;background:none}
+#play{margin-left:auto;padding:13px 52px;font-weight:800;letter-spacing:3px;border:0;background:#ff3b24;color:#0b0201}
+#mark{position:fixed;right:1vw;top:50%;height:100vh;aspect-ratio:1;translate:0 -50%;background:url(sc.jpg) center/cover;-webkit-mask-image:radial-gradient(circle,#000 52%,transparent 70%);animation:breathe 4s ease-in-out infinite;pointer-events:none}
+@keyframes breathe{50%{scale:1.04;filter:brightness(1.3)}}
+#pick{position:fixed;inset:10px 10px 10px 45%;overflow:auto;background:#0e0605;border:1px solid #4a1610;border-radius:22px;padding:12px;z-index:2}
+#pick button{display:block;width:100%;margin-bottom:6px;text-align:left}
+#anim{position:fixed;inset:0;background:#000;z-index:9;overflow:hidden}
+#anim[hidden]{display:none}
+#anim i{position:absolute;left:50%;top:50%;width:96vh;height:96vh;margin:-48vh;background:url(sc.jpg) center/cover;-webkit-mask-image:radial-gradient(circle,#000 55%,transparent 71%)}
+#anim i:nth-child(1){clip-path:inset(0 50% 0 0);animation:left 1.9s cubic-bezier(.7,0,.2,1) both}
+#anim i:nth-child(2){clip-path:inset(0 0 0 50%);animation:right 1.9s cubic-bezier(.7,0,.2,1) both}
+#anim b{position:absolute;inset:0;background:radial-gradient(circle,#ff3b24,#5c0800 45%,transparent 70%);animation:hit 1.9s both}
+@keyframes left{0%{transform:translateX(-70vw) rotate(-40deg)}34%,52%{transform:none}64%{transform:scale(.86)}100%{transform:scale(4);opacity:0}}
+@keyframes right{0%{transform:translateX(70vw) rotate(40deg)}34%,52%{transform:none}64%{transform:scale(.86)}100%{transform:scale(4);opacity:0}}
+@keyframes hit{0%,32%{opacity:0;scale:.2}38%{opacity:.9;scale:1}55%,66%{opacity:0;scale:1.6}74%{opacity:.8;scale:1}100%{opacity:0;scale:2}}
+</style>
+<div id="mark"></div>
+<header><button id="exit" aria-label="Keluar">‹</button><h1>RV SPACE</h1><span id="bat"></span><button id="add" aria-label="Tambah game">+</button></header>
+<main id="games"></main>
+<footer><nav><button id="on">Panel</button><button id="off">Matikan</button><button id="del">Hapus</button></nav><button id="play">▶ MAIN</button></footer>
+<div id="pick" hidden></div>
+<div id="anim" hidden><i></i><i></i><b></b></div>
+<script>
+const A = window.Android, $ = id => document.getElementById(id);
+const apps = A ? JSON.parse(A.apps()).sort((a, b) => a.name.localeCompare(b.name)) : [];
+let mine = [], sel = null;
+try { mine = JSON.parse(localStorage.getItem('games')) || []; } catch (e) {}
+function save() { localStorage.setItem('games', JSON.stringify(mine)); draw(); }
+function draw() {
+  const list = apps.filter(a => mine.includes(a.pkg));
+  if (!list.some(a => a.pkg === sel)) sel = list.length ? list[0].pkg : null;
+  $('games').textContent = list.length ? '' : 'Pencet + buat nambah game.';
+  list.forEach(a => {
+    const card = document.createElement('button'); card.className = 'card' + (a.pkg === sel ? ' on' : '');
+    const img = document.createElement('img'); img.src = A.icon(a.pkg); img.alt = '';
+    const name = document.createElement('b'); name.textContent = a.name;
+    card.append(img, name); card.onclick = () => { sel = a.pkg; draw(); };
+    $('games').append(card);
+  });
+}
+$('add').onclick = () => {
+  const box = $('pick'); box.textContent = ''; box.hidden = false;
+  const item = (text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = fn; box.append(b); };
+  item('✕ Tutup', () => box.hidden = true);
+  apps.filter(a => !mine.includes(a.pkg)).forEach(a => item(a.name, () => { mine.push(a.pkg); sel = a.pkg; box.hidden = true; save(); }));
+};
+$('del').onclick = () => { mine = mine.filter(p => p !== sel); save(); };
+$('play').onclick = () => {
+  if (!sel || !$('anim').hidden) return;
+  $('anim').hidden = false;
+  setTimeout(() => { A.launch(sel); $('anim').hidden = true; }, 1850);
+};
+$('on').onclick = () => A.floating(true);
+$('off').onclick = () => A.floating(false);
+$('exit').onclick = () => A.exit();
+draw();
+if (navigator.getBattery) navigator.getBattery().then(b => $('bat').textContent = Math.round(b.level * 100) + '%');
+</script></html>
